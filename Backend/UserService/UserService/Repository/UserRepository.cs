@@ -109,4 +109,14 @@ public class UserRepository : IUserRepository
                                       WHERE id = @Id
                                       """, userEntity);
     }
+
+    public async Task<Guid?> GetUserIdByEmail(string email)
+    {
+        using var connection = await _connectionFactory.CreateConnectionAsync();
+        var userId = await connection.QueryFirstOrDefaultAsync<Guid?>("""
+                                           SELECT id FROM users 
+                                           WHERE email = @Email
+                                           """, new { Email = email });
+        return userId;
+    }
 }

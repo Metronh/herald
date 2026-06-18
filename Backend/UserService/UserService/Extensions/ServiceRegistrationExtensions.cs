@@ -1,3 +1,4 @@
+using FluentValidation;
 using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -60,9 +61,7 @@ public static class ServiceRegistrationExtensions
 
     public static void AddValidators(this WebApplicationBuilder builder)
     {
-        builder.Services.AddScoped<CreateUserRequestValidator>();
-        builder.Services.AddScoped<LoginRequestValidator>();
-        builder.Services.AddScoped<DeactivateAccountRequestValidator>();
+        builder.Services.AddValidatorsFromAssemblyContaining<Program>();
     }
 
     public static void AddSwagger(this WebApplicationBuilder builder)

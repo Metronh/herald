@@ -11,4 +11,5 @@ public interface IUserRepository
     public Task LockAccount(UserEntity userEntity);
     public Task SessionCleanUp();
     public Task DeactivateAccount(UserEntity userEntity);
+    public Task<Guid?> GetUserIdByEmail(string email);
 }
