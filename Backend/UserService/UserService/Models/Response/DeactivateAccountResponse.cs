@@ -1,6 +1,6 @@
 namespace UserService.Models.Response;
 
-public class DeactivateAccountResponse : BaseResponse
+public class DeactivateAccountResponse
 {
     public bool Success { get; set; }
 }
