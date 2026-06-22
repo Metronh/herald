@@ -8,5 +8,5 @@ public interface IAccountService
 {
     public Task<Result> CreateUser(CreateUserRequest request, bool isAdministrator = false);
     public Task<Result<LoginResponse>> Login(LoginRequest request);
-    public Task<Result> DeactivateAccount(DeactivateAccountRequest request);
+    public Task<Result> DeactivateAccount(DeactivateAccountRequest request, string email);
 }

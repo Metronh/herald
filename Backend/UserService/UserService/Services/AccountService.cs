@@ -2,6 +2,8 @@ using FluentResults;
 using MassTransit;
 using Microsoft.AspNetCore.Identity;
 using UserService.Entities;
+using UserService.Enums;
+using UserService.Errors;
 using UserService.Interfaces.Repository;
 using UserService.Interfaces.Services;
 using UserService.Messaging.Events;
@@ -12,11 +14,12 @@ namespace UserService.Services;
 
 public class AccountService : IAccountService
 {
-    private const string AuthFailureMessage = "Invalid username or password";
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher<UserEntity> _hasher;
     private readonly ITokenService _tokenService;
     private readonly IPublishEndpoint _publishEndpoint;
+    private const int LockOutThreshold = 3;
+    private const string AuthFailureMessage = "Incorrect username or password";
 
     public AccountService(IUserRepository userRepository, IPasswordHasher<UserEntity> hasher,
         ITokenService tokenService, IPublishEndpoint publishEndpoint)
@@ -31,8 +34,10 @@ public class AccountService : IAccountService
     {
         var userId = await _userRepository.GetUserIdByEmail(request.Email);
         if (userId is not null)
-            return Result.Fail(new Error("User already exists"));
-        
+            return Result.Fail(new AccountServiceError(
+                "CreateUser error: Account already exists",
+                AccountServiceErrorType.UserAlreadyExists));
+
         var user = new UserEntity
         {
             Id = Guid.NewGuid(),
@@ -53,21 +58,22 @@ public class AccountService : IAccountService
             FirstName = user.FirstName,
             UserId = user.Id
         });
-        
+
         return Result.Ok();
     }
 
     public async Task<Result<LoginResponse>> Login(LoginRequest request)
     {
-        
         var user = await _userRepository.GetUserLoginDetailsByUsername(request.Username);
 
         if (user is null)
-            return Result.Fail(new Error(AuthFailureMessage));
+            return Result.Fail(new AccountServiceError(AuthFailureMessage,
+                AccountServiceErrorType.AuthFailure));
 
         if (user.LockedOut)
         {
-            return Result.Fail(new Error("User locked out"));
+            return Result.Fail(new AccountServiceError("User locked out",
+                AccountServiceErrorType.LockoutFailure));
         }
 
         var isCorrectPassword = _hasher.VerifyHashedPassword(user: user, user.Password!, request.Password);
@@ -76,14 +82,16 @@ public class AccountService : IAccountService
         {
             user.FailedLoginAttempts++;
             await _userRepository.UpdateLoginAttempts(user);
-            var message = AuthFailureMessage;
-            if (user.FailedLoginAttempts >= 3)
+            
+            if (user.FailedLoginAttempts >= LockOutThreshold)
             {
-                await _userRepository.LockAccount(user);
-                message = "User locked out";
+                if (!user.LockedOut)
+                    await _userRepository.LockAccount(user);
+            
+                return Result.Fail(new AccountServiceError("User locked out", AccountServiceErrorType.LockoutFailure));
             }
 
-            return Result.Fail(new Error(message));
+            return Result.Fail(new AccountServiceError(AuthFailureMessage, AccountServiceErrorType.AuthFailure));
         }
 
         var response = new LoginResponse
@@ -105,22 +113,27 @@ public class AccountService : IAccountService
             user.FailedLoginAttempts = 0;
             await _userRepository.UpdateLoginAttempts(user);
         }
-        
+
         return Result.Ok(response);
     }
 
-    public async Task<Result> DeactivateAccount(DeactivateAccountRequest request)
+    public async Task<Result> DeactivateAccount(DeactivateAccountRequest request, string email)
     {
-
         var user = await _userRepository.GetUserLoginDetailsByUsername(request.Username);
+            
+        if (user is null ||user.Email != email)
+            return Result.Fail(new AccountServiceError(AuthFailureMessage,
+                AccountServiceErrorType.AuthFailure));
         
-        if (user is null)
-            return Result.Fail(new Error(AuthFailureMessage));
+        if (user.LockedOut)
+            return Result.Fail(new AccountServiceError("User locked out",
+                AccountServiceErrorType.LockoutFailure));
 
         var isCorrectPassword = _hasher.VerifyHashedPassword(user: user, user.Password!, request.Password);
 
         if (isCorrectPassword == PasswordVerificationResult.Failed)
-            return Result.Fail(new Error(AuthFailureMessage));
+            return Result.Fail(new AccountServiceError(AuthFailureMessage,
+                AccountServiceErrorType.AuthFailure));
 
         await _userRepository.DeactivateAccount(user);
 
