@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using FluentResults;
 using Microsoft.AspNetCore.Http.HttpResults;
 using UserService.Extensions;
@@ -19,49 +20,32 @@ public static class UserEndpoints
             .AddRequestValidation<DeactivateAccountRequest>();
     }
 
-    private static async Task<Results<Ok, ProblemHttpResult>> CreateUser(CreateUserRequest request,
+    private static async Task<IResult> CreateUser(CreateUserRequest request,
         IAccountService accountService)
     {
-        var response = await accountService.CreateUser(request);
-        return ResponseFilter(response);
+        var result = await accountService.CreateUser(request);
+        return ResultExtension.ToResults(result);
     }
 
-    private static async Task<Results<Ok, ProblemHttpResult>> CreateAdministratorUser(
+    private static async Task<IResult> CreateAdministratorUser(
         CreateUserRequest request, IAccountService accountService)
     {
-        var response = await accountService.CreateUser(request: request, isAdministrator: true);
-        return ResponseFilter(response);
+        var result = await accountService.CreateUser(request: request, isAdministrator: true);
+        return ResultExtension.ToResults(result);
     }
 
     private static async Task<Results<Ok<LoginResponse>, ProblemHttpResult>> Login(LoginRequest request,
         IAccountService accountService)
     {
-        var loginResponse = await accountService.Login(request);
-        return ResponseFilter(loginResponse);
+        var result = await accountService.Login(request);
+        return ResultExtension.ToResults(result);
     }
 
-    private static async Task<Results<Ok, ProblemHttpResult>> DeactivateAccount(
-        DeactivateAccountRequest request, IAccountService accountService)
+    private static async Task<IResult> DeactivateAccount(
+        DeactivateAccountRequest request, IAccountService accountService, ClaimsPrincipal user)
     {
-        var deactivateAccountResponse = await accountService.DeactivateAccount(request);
-        return ResponseFilter(deactivateAccountResponse);
-    }
-
-    private static Results<Ok<T>, ProblemHttpResult> ResponseFilter<T>(Result<T> result) where T : class
-    {
-        if (result.IsSuccess)
-            return TypedResults.Ok(result.Value);
-
-        return TypedResults.Problem(
-            detail: result.Errors.FirstOrDefault()!.Message,
-            statusCode: StatusCodes.Status400BadRequest
-        );
-    }
-    private static Results<Ok, ProblemHttpResult> ResponseFilter(Result result)
-    {
-        return result.IsSuccess
-            ? TypedResults.Ok()
-            : TypedResults.Problem(detail: result.Errors.FirstOrDefault()!.Message,
-                statusCode: StatusCodes.Status400BadRequest);
+        var email = user.FindFirst(ClaimTypes.Email)!.Value;
+        var result = await accountService.DeactivateAccount(request, email);
+        return ResultExtension.ToResults(result);
     }
 }
