@@ -15,10 +15,11 @@ namespace UserServiceTests.ServiceTests;
 public class AccountServiceTests
 {
     private readonly Mock<IUserRepository> _userRepository;
+    private readonly Mock<IIdempotencyKeyRepository> _idempotencyKeyRepository;
     private readonly Mock<IPasswordHasher<UserEntity>> _passwordHasher;
     private readonly Mock<ITokenService> _tokenService;
     private readonly Mock<IPublishEndpoint> _publishEndpoint;
-    private readonly AccountService _accountService;
+    private readonly IAccountService _accountService;
 
     public AccountServiceTests()
     {
@@ -26,11 +27,13 @@ public class AccountServiceTests
         _passwordHasher = new Mock<IPasswordHasher<UserEntity>>();
         _tokenService = new Mock<ITokenService>();
         _publishEndpoint = new Mock<IPublishEndpoint>();
+        _idempotencyKeyRepository = new Mock<IIdempotencyKeyRepository>();
         _accountService = new AccountService(
             userRepository: _userRepository.Object,
             hasher: _passwordHasher.Object,
             tokenService: _tokenService.Object,
-            publishEndpoint: _publishEndpoint.Object);
+            publishEndpoint: _publishEndpoint.Object,
+            idempotencyKeyRepository: _idempotencyKeyRepository.Object);
     }
 
     [Fact]
@@ -50,7 +53,7 @@ public class AccountServiceTests
             v.HashPassword(It.IsAny<UserEntity>(), request.Password)).Returns("Hashed");
 
         // Act
-        var result = await _accountService.CreateUser(request);
+        var result = await _accountService.CreateUser(request, Guid.NewGuid());
         // Assert
         Assert.True(result.IsSuccess);
         _publishEndpoint.Verify(p => p.Publish(
@@ -83,7 +86,7 @@ public class AccountServiceTests
             v.HashPassword(It.IsAny<UserEntity>(), request.Password)).Returns("Hashed");
 
         // Act
-        var result = await _accountService.CreateUser(request, true);
+        var result = await _accountService.CreateUser(request, Guid.NewGuid(), true);
         // Assert
         Assert.True(result.IsSuccess);
 

@@ -2,7 +2,7 @@ namespace UserService.Enums;
 
 public enum AccountServiceErrorType
 {
-    UserAlreadyExists,
+    Conflict,
     ServiceUnavailable,
     NotFound,
     AuthFailure,

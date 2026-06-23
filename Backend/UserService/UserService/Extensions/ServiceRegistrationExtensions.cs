@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
+using StackExchange.Redis;
 using UserService.AppSettings;
 using UserService.Database;
 using UserService.Entities;
@@ -57,6 +58,12 @@ public static class ServiceRegistrationExtensions
                 config.ConfigureEndpoints(context);
             });
         }); 
+        builder.Services.AddSingleton<IConnectionMultiplexer>(x =>
+        {
+            var connection = ConnectionMultiplexer.Connect(x.GetRequiredService<ConnectionStrings>().Redis);
+            return connection;
+        });
+        builder.Services.AddScoped<IIdempotencyKeyRepository, IdempotencyKeyRepository>();
     }
 
     public static void AddValidators(this WebApplicationBuilder builder)
