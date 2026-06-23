@@ -32,9 +32,21 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
+  article-service-cache:
     image: redis:alpine
-    container_name: redis-cache
+    container_name: article-service-cache
+    restart: always
+    networks:
+      - herald-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  user-service-cache:
+    image: redis:alpine
+    container_name: user-service-cache
     restart: always
     networks:
       - herald-network
@@ -86,10 +98,13 @@ services:
       - MessageBroker__Host=${RabbitMQConnectionString}
       - MessageBroker__Username=${RabbitMQUsername}
       - MessageBroker__Password=${RabbitMQPassword}
+      - ConnectionStrings__Redis=${UserServiceRedisConnectionString}
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      user-service-cache:
         condition: service_healthy
     networks:
       - herald-network
@@ -106,14 +121,14 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=${ENVIRONMENT}
       - ConnectionStrings__MongoDb=${MongoDbConnectionString}
-      - ConnectionStrings__Redis=${RedisConnectionString}
+      - ConnectionStrings__Redis=${ArticleServiceRedisConnectionString}
       - JwtTokenInformation__TokenKey=${JwtToken}
       - JwtTokenInformation__Issuer=${JwtIssuer}
       - JwtTokenInformation__Audience=${JwtAudience}
     depends_on:
       mongodb:
         condition: service_healthy
-      redis:
+      article-service-cache:
         condition: service_healthy
       user-service:
         condition: service_started

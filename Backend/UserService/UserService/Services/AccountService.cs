@@ -18,25 +18,34 @@ public class AccountService : IAccountService
     private readonly IPasswordHasher<UserEntity> _hasher;
     private readonly ITokenService _tokenService;
     private readonly IPublishEndpoint _publishEndpoint;
+    private readonly IIdempotencyKeyRepository _idempotencyKeyRepository;
     private const int LockOutThreshold = 3;
     private const string AuthFailureMessage = "Incorrect username or password";
 
     public AccountService(IUserRepository userRepository, IPasswordHasher<UserEntity> hasher,
-        ITokenService tokenService, IPublishEndpoint publishEndpoint)
+        ITokenService tokenService, IPublishEndpoint publishEndpoint, IIdempotencyKeyRepository idempotencyKeyRepository)
     {
         _userRepository = userRepository;
         _hasher = hasher;
         _tokenService = tokenService;
         _publishEndpoint = publishEndpoint;
+        _idempotencyKeyRepository = idempotencyKeyRepository;
     }
 
-    public async Task<Result> CreateUser(CreateUserRequest request, bool isAdministrator = false)
+    public async Task<Result> CreateUser(CreateUserRequest request, Guid idempotencyKey,bool isAdministrator = false)
     {
+        bool isDuplicateRequest = await _idempotencyKeyRepository.IsDuplicateRequest(key: idempotencyKey);
+        
+        if(isDuplicateRequest)
+            return Result.Fail(new AccountServiceError(
+                "CreateUser error: Duplicate Request",
+                AccountServiceErrorType.Conflict));
+        
         var userId = await _userRepository.GetUserIdByEmail(request.Email);
         if (userId is not null)
             return Result.Fail(new AccountServiceError(
                 "CreateUser error: Account already exists",
-                AccountServiceErrorType.UserAlreadyExists));
+                AccountServiceErrorType.Conflict));
 
         var user = new UserEntity
         {

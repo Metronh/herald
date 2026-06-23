@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FluentResults;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using UserService.Extensions;
 using UserService.Interfaces.Services;
 using UserService.Models.Request;
@@ -20,17 +21,17 @@ public static class UserEndpoints
             .AddRequestValidation<DeactivateAccountRequest>();
     }
 
-    private static async Task<IResult> CreateUser(CreateUserRequest request,
+    private static async Task<IResult> CreateUser(CreateUserRequest request, [FromHeader] Guid idempotencyKey,
         IAccountService accountService)
     {
-        var result = await accountService.CreateUser(request);
+        var result = await accountService.CreateUser(request, idempotencyKey);
         return ResultExtension.ToResults(result);
     }
 
     private static async Task<IResult> CreateAdministratorUser(
-        CreateUserRequest request, IAccountService accountService)
+        CreateUserRequest request, [FromHeader] Guid idempotencyKey, IAccountService accountService)
     {
-        var result = await accountService.CreateUser(request: request, isAdministrator: true);
+        var result = await accountService.CreateUser(request: request, idempotencyKey, isAdministrator: true);
         return ResultExtension.ToResults(result);
     }
 

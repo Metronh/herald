@@ -15,8 +15,8 @@ public static class ResultExtension
         {
             switch (error.ErrorType)
             {
-                case AccountServiceErrorType.UserAlreadyExists:
-                    return TypedResults.Conflict(error.Message);
+                case AccountServiceErrorType.Conflict:
+                    return TypedResults.Conflict();
                 case AccountServiceErrorType.ServiceUnavailable:
                     return TypedResults.StatusCode(503);
                 case AccountServiceErrorType.NotFound:
@@ -40,7 +40,7 @@ public static class ResultExtension
         {
             switch (error.ErrorType)
             {
-                case AccountServiceErrorType.UserAlreadyExists:
+                case AccountServiceErrorType.Conflict:
                     return TypedResults.Problem(statusCode:409);
                 case AccountServiceErrorType.ServiceUnavailable:
                     return TypedResults.Problem(statusCode:503);
